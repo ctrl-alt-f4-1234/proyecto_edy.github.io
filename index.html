@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Tres en Raya con Temas</title>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100vh;
+      font-family: Arial, sans-serif;
+      background-image: url('https://i.pinimg.com/originals/59/47/6c/59476c3211e81aaa49c5d3f7ed3a940f.gif');
+      background-size: cover;
+      background-position: center;
+      transition: background 0.4s ease;
+    }
+
+    h1 {
+      margin-bottom: 10px;
+      color: #ebfffd;
+      text-shadow: 2px 2px 4px #000;
+    }
+
+    .marcador {
+      margin-bottom: 15px;
+      color: white;
+      font-size: 1.1rem;
+      text-shadow: 1px 1px 3px #000;
+    }
+
+    .tablero {
+      display: grid;
+      grid-template-columns: repeat(3, 100px);
+      grid-template-rows: repeat(3, 100px);
+      gap: 5px;
+      background-color: rgba(0, 0, 0, 0.3);
+      padding: 10px;
+      border-radius: 12px;
+    }
+
+    .celda {
+      width: 100px;
+      height: 100px;
+      font-size: 2.5rem;
+      background-color: lightskyblue;
+      background-size: 70%;
+      background-repeat: no-repeat;
+      background-position: center;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      user-select: none;
+      border-radius: 10px;
+      box-shadow: 4px 4px 10px rgba(0, 0, 0, 0.6);
+      transition: background-color 0.3s, transform 0.2s;
+    }
+
+    .celda:hover {
+      background-color: #b2ebf2;
+      transform: scale(1.05);
+      border: yellow 3px solid;
+    }
+
+    .usada {
+      cursor: not-allowed;
+      opacity: 0.85;
+    }
+
+    .mensaje {
+      margin-top: 20px;
+      font-size: 1.2rem;
+      color: white;
+      text-shadow: 1px 1px 3px #000;
+    }
+
+    .boton {
+      margin-top: 15px;
+      margin-right: 10px;
+      padding: 8px 16px;
+      font-size: 1rem;
+      background-color: #00796b;
+      color: white;
+      border: none;
+      border-radius: 5px;
+      cursor: pointer;
+      box-shadow: 2px 2px 6px rgba(0, 0, 0, 0.5);
+    }
+
+    .boton:hover {
+      background-color: #5bcfbc;
+    }
+
+    .modo-oscuro {
+      background-color: #121212;
+      background-image: none !important;
+    }
+
+    .modo-oscuro .mensaje,
+    .modo-oscuro h1,
+    .modo-oscuro .marcador,
+    .modo-oscuro label {
+      color: #00e5ff;
+    }
+
+    select {
+      margin-top: 15px;
+      padding: 5px 10px;
+      border-radius: 5px;
+      font-size: 1rem;
+    }
+
+    @keyframes parpadeo {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.3; }
+    }
+
+    .ganadora {
+      animation: parpadeo 0.8s infinite;
+      border: 3px solid gold !important;
+    }
+  </style>
+</head>
+<body>
+  <h1>Tres en Raya</h1>
+  <div class="marcador" id="marcador">♥: 0 | ☺: 0</div>
+  <div class="tablero" id="tablero"></div>
+  <div class="mensaje" id="mensaje">Turno de ♥</div>
+
+  <div>
+    <button class="boton" onclick="reiniciarJuego()">Reiniciar</button>
+    <button class="boton" onclick="toggleModo()">Modo Oscuro</button>
+  </div>
+
+  <label for="tema" style="margin-top:10px; color:white;">Selecciona un fondo:</label>
+  <select id="tema" onchange="cambiarTema()">
+    <option value="paisaje">Paisaje</option>
+    <option value="fuego">contenido no encontrado</option>
+    <option value="tecnologia">blanco</option>
+    <option value="simple">Simple Azul</option>
+    <option value="oscuro">Oscuro</option>
+  </select>
+
+  <!--  Script de Confetti -->
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.5.1/dist/confetti.browser.min.js"></script>
+
+  <script>
+    const tablero = document.getElementById('tablero');
+    const mensaje = document.getElementById('mensaje');
+    const marcador = document.getElementById('marcador');
+    const selectTema = document.getElementById('tema');
+    const celdas = [];
+    let turno = '♥';
+    let juegoTerminado = false;
+    let puntos = { '♥': 0, '☺': 0 };
+
+    const temas = {
+      paisaje: "url('https://i.pinimg.com/originals/59/47/6c/59476c3211e81aaa49c5d3f7ed3a940f.gif')",
+      fuego: "url('https://media.giphy.com/media/l41YdFQzGJrXzRybq/giphy.gif')",
+      tecnologia: "url('https://wallpapercave.com/wp/wp2465926.gif')",
+      simple: "linear-gradient(to right, #00c6ff, #0072ff)",
+      oscuro: "none"
+    };
+
+    function generarImagenFondo(emoji) {
+      const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='100' height='100'>
+        <text x='50%' y='50%' font-size='60' text-anchor='middle' dominant-baseline='central'>${emoji}</text>
+      </svg>`;
+      return `url("data:image/svg+xml;utf8,${encodeURIComponent(svg)}")`;
+    }
+
+    for (let i = 0; i < 9; i++) {
+      const celda = document.createElement('div');
+      celda.classList.add('celda');
+      celda.dataset.index = i;
+      celda.addEventListener('click', () => jugarTurno(i));
+      tablero.appendChild(celda);
+      celdas.push(celda);
+    }
+
+    function jugarTurno(i) {
+      if (juegoTerminado || celdas[i].style.backgroundImage) return;
+
+      celdas[i].classList.add('usada');
+      cambiarEstiloCelda(celdas[i], turno);
+
+      const ganadora = obtenerGanadora();
+      if (ganadora) {
+        mensaje.textContent = `¡${turno} gana!`;
+        juegoTerminado = true;
+        puntos[turno]++;
+        actualizarMarcador();
+        resaltarGanadoras(ganadora);
+
+        // Efecto de confeti
+        confetti({
+          particleCount: 150,
+          spread: 100,
+          origin: { y: 0.6 }
+        });
+
+      } else if (celdas.every(c => c.style.backgroundImage)) {
+        mensaje.textContent = '¡Empate!';
+        juegoTerminado = true;
+      } else {
+        turno = turno === '♥' ? '☺' : '♥';
+        mensaje.textContent = `Turno de ${turno}`;
+      }
+    }
+
+    function cambiarEstiloCelda(celda, jugador) {
+      const color = jugador === '♥' ? 'red' : 'green';
+      const fondo = jugador === '♥' ? '#ffcdd2' : '#c8e6c9';
+      celda.style.boxShadow = `0 0 12px 4px ${color}`;
+      celda.style.backgroundColor = fondo;
+      celda.style.backgroundImage = generarImagenFondo(jugador);
+    }
+
+    function obtenerGanadora() {
+      const combinaciones = [
+        [0,1,2], [3,4,5], [6,7,8],
+        [0,3,6], [1,4,7], [2,5,8],
+        [0,4,8], [2,4,6]
+      ];
+
+      for (const [a, b, c] of combinaciones) {
+        if (
+          celdas[a].style.backgroundImage &&
+          celdas[a].style.backgroundImage === celdas[b].style.backgroundImage &&
+          celdas[a].style.backgroundImage === celdas[c].style.backgroundImage
+        ) {
+          return [a, b, c];
+        }
+      }
+      return null;
+    }
+
+    function resaltarGanadoras(indices) {
+      indices.forEach(i => celdas[i].classList.add('ganadora'));
+    }
+
+    function actualizarMarcador() {
+      marcador.textContent = `♥: ${puntos['♥']} | ☺: ${puntos['☺']}`;
+    }
+
+    function reiniciarJuego() {
+      celdas.forEach(c => {
+        c.style.backgroundColor = 'lightskyblue';
+        c.style.backgroundImage = '';
+        c.style.boxShadow = '4px 4px 10px rgba(0, 0, 0, 0.6)';
+        c.classList.remove('usada', 'ganadora');
+      });
+      turno = '♥';
+      juegoTerminado = false;
+      mensaje.textContent = 'Turno de ♥';
+    }
+
+    function toggleModo() {
+      document.body.classList.toggle('modo-oscuro');
+    }
+
+    function cambiarTema() {
+      const valor = selectTema.value;
+      document.body.style.backgroundImage = temas[valor];
+      if (valor === 'oscuro') {
+        document.body.classList.add('modo-oscuro');
+      } else {
+        document.body.classList.remove('modo-oscuro');
+      }
+    }
+  </script>
+</body>
+</html>
